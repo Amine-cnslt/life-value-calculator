@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Life Value Calculator</title>
-<meta name="description" content="Price is what you pay. Value is what you get. Two inputs. One score for perceived life impact per dollar.">
+<meta name="description" content="Price is what you pay. Value is what you get. See if a purchase gave you no value, bad value, or great value.">
 <link rel="canonical" href="https://amine-cnslt.github.io/life-value-calculator/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Life Value Calculator">
@@ -34,7 +34,20 @@ input:focus-visible,button:focus-visible{outline:2px solid #276c49;outline-offse
 small{color:#59665e}
 .ends{display:flex;justify-content:space-between;font-size:13px;color:#59665e}
 .result{border-top:1px solid #ddd;margin-top:24px;padding-top:20px}
-output{display:block;font-size:56px;font-weight:750;color:#276c49;line-height:1.2}
+.verdict{font-size:clamp(28px,6vw,36px);font-weight:750;line-height:1.15;margin:4px 0}
+.verdict.none,.score.none{color:#59665e}
+.verdict.bad,.score.bad{color:#8f3d32}
+.verdict.fair,.score.fair{color:#8a5a20}
+.verdict.good,.verdict.great,.score.good,.score.great{color:#276c49}
+#read{margin:4px 0 8px}
+output{display:block;font-size:56px;font-weight:750;line-height:1.1;margin:0}
+.scale{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.scale span{font-size:13px;line-height:1.2;color:#59665e;background:#f3f2ec;border-radius:999px;padding:8px 10px;min-height:44px;display:inline-flex;align-items:center}
+.scale span.on{color:#fff;font-weight:650}
+.scale span.on.none{background:#59665e}
+.scale span.on.bad{background:#8f3d32}
+.scale span.on.fair{background:#8a5a20}
+.scale span.on.good,.scale span.on.great{background:#276c49}
 button{min-height:44px;padding:10px 18px;border:1px solid #276c49;border-radius:8px;background:#fff;color:#276c49;font:inherit;cursor:pointer}
 button:disabled{opacity:.45;cursor:not-allowed}
 footer{font-size:13px;color:#59665e;margin-top:22px}
@@ -45,7 +58,7 @@ footer{font-size:13px;color:#59665e;margin-top:22px}
 <small>THE ART OF SPENDING WELL</small>
 <h1>Life Value Calculator</h1>
 <blockquote>“Price is what you pay. Value is what you get.”<br><small>— Warren Buffett</small></blockquote>
-<p>Two inputs. One score. How much value did your purchase add to your life?</p>
+<p>Two inputs. One result. See if you received no value, bad value, or great value.</p>
 <section>
 <label for="price">1. How much did you pay ($)?</label>
 <input id="price" type="number" min="0.01" step="0.01" placeholder="e.g. 20" value="20" inputmode="decimal">
@@ -54,18 +67,35 @@ footer{font-size:13px;color:#59665e;margin-top:22px}
 <div class="ends"><span>No impact</span><span>Life-changing</span></div>
 <p id="meaning"></p>
 <div class="result" aria-live="polite">
-<small>YOUR LIFE VALUE SCORE</small>
-<output id="score"></output>
+<small>FOR THE PRICE YOU PAID</small>
+<p id="verdict" class="verdict"></p>
+<p id="read"></p>
+<output id="score" class="score"></output>
+<div class="scale" id="scale">
+<span data-key="none">No value</span>
+<span data-key="bad">Bad</span>
+<span data-key="fair">Fair</span>
+<span data-key="good">Good</span>
+<span data-key="great">Great</span>
+</div>
 <p id="explanation"></p>
 </div>
 <button id="copy" type="button">Copy my result</button>
 <p id="status" role="status"></p>
 </section>
-<footer>Score = life impact ÷ price × 100. Higher means more perceived impact per dollar, not necessarily more total benefit. Compare costs over the same period; the rating is personal, and the formula favors lower-priced purchases. Free purchases have no defined ratio. Your inputs stay in your browser.</footer>
+<footer>Score = life impact ÷ price × 100. 0 means you received no value. Under 5 is bad value, 5 to 15 is fair, 15 to 40 is good, and 40 or more is great value. Higher means more perceived impact per dollar, not necessarily more total benefit. Compare costs over the same period; the rating is personal, and the formula favors lower-priced purchases. Free purchases have no defined ratio. Your inputs stay in your browser.</footer>
 </main>
 <script>
-const p=document.getElementById('price'),i=document.getElementById('impact'),s=document.getElementById('score'),r=document.getElementById('rating'),m=document.getElementById('meaning'),e=document.getElementById('explanation'),b=document.getElementById('copy');
+const p=document.getElementById('price'),i=document.getElementById('impact'),s=document.getElementById('score'),r=document.getElementById('rating'),m=document.getElementById('meaning'),e=document.getElementById('explanation'),b=document.getElementById('copy'),v=document.getElementById('verdict'),read=document.getElementById('read');
 const bands=['No value','Barely noticeable','Barely noticeable','Occasionally useful','Occasionally useful','Meaningful improvement','Meaningful improvement','Significant improvement','Significant improvement','Difficult to live without','Life-changing'];
+const scale=document.getElementById('scale');
+function judge(score){
+  if(score===0) return {key:'none',title:'No value',line:'You received no value.'};
+  if(score<5) return {key:'bad',title:'Bad value',line:'You paid a lot for little improvement.'};
+  if(score<15) return {key:'fair',title:'Fair value',line:'You got some improvement, but the price was high for it.'};
+  if(score<40) return {key:'good',title:'Good value',line:'This did a lot for what you paid.'};
+  return {key:'great',title:'Great value',line:'You got a lot of life impact for the money.'};
+}
 function update(){
   const n=Number(i.value),price=Number(p.value);
   r.textContent=n+'/10';
@@ -73,14 +103,21 @@ function update(){
   i.setAttribute('aria-valuetext',bands[n]);
   m.textContent=bands[n];
   const valid=price>0&&Number.isFinite(price);
-  s.textContent=valid?(n/price*100).toFixed(2):'—';
+  const score=valid?n/price*100:NaN;
+  const verdict=valid?judge(score):null;
+  s.textContent=valid?score.toFixed(2):'—';
+  s.className='score'+(verdict?' '+verdict.key:'');
+  v.textContent=verdict?verdict.title:'';
+  v.className='verdict'+(verdict?' '+verdict.key:'');
+  read.textContent=verdict?verdict.line:'';
+  for(const chip of scale.children) chip.className=verdict&&chip.dataset.key===verdict.key?'on '+verdict.key:'';
   e.textContent=valid?'Life impact points per $100 spent.':'Enter a positive purchase price.';
   b.disabled=!valid;
 }
 p.oninput=i.oninput=update;
 update();
 b.onclick=async()=>{
-  const t=`My Life Value Score: ${s.textContent} | Paid $${p.value} | Life impact ${i.value}/10`;
+  const t=`${v.textContent}: ${s.textContent} | Paid $${p.value} | Life impact ${i.value}/10`;
   try{
     await navigator.clipboard.writeText(t);
     document.getElementById('status').textContent='Copied!';
